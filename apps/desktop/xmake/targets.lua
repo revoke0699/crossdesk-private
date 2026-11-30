@@ -364,6 +364,15 @@ function setup_targets()
         add_deps("version_checker")
         add_files("apps/desktop/tests/update_checker_test.cpp")
 
+    target("wake_on_lan_test")
+        set_kind("binary")
+        set_default(false)
+        add_packages("nlohmann_json", "openssl3")
+        add_deps("rd_log", "private_file")
+        add_includedirs("apps/desktop/src/gui")
+        add_files("apps/desktop/tests/wake_on_lan_test.cpp",
+            "apps/desktop/src/gui/runtime/wake_on_lan.cpp")
+
     target("privacy")
         set_kind("object")
         add_deps("rd_log", "crossdesk_wire")

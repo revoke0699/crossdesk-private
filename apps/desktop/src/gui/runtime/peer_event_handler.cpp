@@ -125,6 +125,19 @@ void PeerEventHandler::OnSignalMessage(const char* message, size_t size,
        type == "announcements" || type == "announcements_changed"))
     runtime->local_host_->Send({{"op", "signal"}, {"message", s}});
 #endif
+  if (type == "wol_result") {
+    std::lock_guard<std::mutex> lock(runtime->wake_mutex_);
+    if (!runtime->wake_request_id_.empty() && !runtime->wake_result_ready_ &&
+        j.value("request_id", "") == runtime->wake_request_id_) {
+      const auto status = j.find("status");
+      const bool ok = status != j.end() && status->is_string() && *status == "ok";
+      const auto code = j.find("error_code");
+      runtime->wake_error_code_ =
+          ok ? "" : code != j.end() && code->is_string() ? code->get<std::string>() : "FAILED";
+      runtime->wake_result_ready_ = true;
+    }
+    return;
+  }
   if (type == "join_delivery") {
     const auto props = runtime->FindRemoteSession(j.value("transmission_id", ""));
     if (props && !props->closing_) props->connection_auth_.Delivery(j.value("status", "") == "received");

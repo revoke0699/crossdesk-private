@@ -606,6 +606,24 @@ inline constexpr TranslationRow kTranslationRows[] = {
   {"后台主机离线", {"后台主机离线", "Background host offline", "Фоновый хост не в сети", "背景主機離線", "バックグラウンドホストはオフラインです", "백그라운드 호스트 오프라인", "Hintergrundhost offline", "Hôte en arrière-plan hors ligne", "Host en segundo plano sin conexión", "Host em segundo plano offline", "Arka plan ana makinesi çevrimdışı", "המארח ברקע אינו מחובר"}},
   {"正在获取后台主机状态", {"正在获取后台主机状态", "Checking background host status", "Проверка состояния фонового хоста", "正在取得背景主機狀態", "バックグラウンドホストの状態を確認中", "백그라운드 호스트 상태 확인 중", "Status des Hintergrundhosts wird abgefragt", "Vérification de l’état de l’hôte en arrière-plan", "Consultando el estado del host en segundo plano", "Verificando o estado do host em segundo plano", "Arka plan ana makinesinin durumu denetleniyor", "בודק את מצב המארח ברקע"}},
   {"后台主机位于其他 Windows 会话", {"后台主机位于其他 Windows 会话", "The background host is in another Windows session", "Фоновый хост работает в другом сеансе Windows", "背景主機位於其他 Windows 工作階段", "バックグラウンドホストは別の Windows セッションで実行されています", "백그라운드 호스트가 다른 Windows 세션에서 실행 중입니다", "Der Hintergrundhost läuft in einer anderen Windows-Sitzung", "L’hôte en arrière-plan s’exécute dans une autre session Windows", "El host en segundo plano está en otra sesión de Windows", "O host em segundo plano está em outra sessão do Windows", "Arka plan ana makinesi başka bir Windows oturumunda çalışıyor", "המארח ברקע פועל בהפעלת Windows אחרת"}},
+  {"网络唤醒", {"网络唤醒", "Wake-on-LAN", "Wake-on-LAN", "網路喚醒", "Wake-on-LAN", "Wake-on-LAN", "Wake-on-LAN", "Wake-on-LAN", "Wake-on-LAN", "Wake-on-LAN", "Wake-on-LAN", "Wake-on-LAN"}},
+  {"MAC 地址", {"MAC 地址", "MAC address", "MAC-адрес", "MAC 位址", "MACアドレス", "MAC 주소", "MAC-Adresse", "Adresse MAC", "Dirección MAC", "Endereço MAC", "MAC adresi", "כתובת MAC"}},
+  {"唤醒器 ID", {"唤醒器 ID", "Wake agent ID", "ID агента пробуждения", "喚醒器 ID", "ウェイクエージェントID", "웨이크 에이전트 ID", "ID des Weck-Agenten", "ID de l'agent de réveil", "ID del agente de activación", "ID do agente de ativação", "Uyandırma aracısı kimliği", "מזהה סוכן ההשכמה"}},
+  {"唤醒密钥", {"唤醒密钥", "Wake key", "Ключ пробуждения", "喚醒金鑰", "ウェイクキー", "웨이크 키", "Weck-Schlüssel", "Clé de réveil", "Clave de activación", "Chave de ativação", "Uyandırma anahtarı", "מפתח השכמה"}},
+  {"唤醒", {"唤醒", "Wake", "Разбудить", "喚醒", "起動", "깨우기", "Aufwecken", "Réveiller", "Activar", "Ativar", "Uyandır", "השכמה"}},
+  {"唤醒器 ID 和密钥显示在 OpenWrt 的 CrossDesk WOL 页面", {"唤醒器 ID 和密钥显示在 OpenWrt 的 CrossDesk WOL 页面", "The agent ID and key are shown on the CrossDesk WOL page in OpenWrt", "ID агента и ключ показаны на странице CrossDesk WOL в OpenWrt", "喚醒器 ID 和金鑰顯示在 OpenWrt 的 CrossDesk WOL 頁面", "エージェントIDとキーはOpenWrtのCrossDesk WOLページに表示されます", "에이전트 ID와 키는 OpenWrt의 CrossDesk WOL 페이지에 표시됩니다", "Agenten-ID und Schlüssel stehen auf der Seite CrossDesk WOL in OpenWrt", "L'ID de l'agent et la clé figurent sur la page CrossDesk WOL d'OpenWrt", "El ID del agente y la clave aparecen en la página CrossDesk WOL de OpenWrt", "O ID do agente e a chave aparecem na página CrossDesk WOL do OpenWrt", "Aracı kimliği ve anahtar OpenWrt'teki CrossDesk WOL sayfasında gösterilir", "מזהה הסוכן והמפתח מוצגים בדף CrossDesk WOL ב-OpenWrt"}},
+  {"正在发送唤醒指令…", {"正在发送唤醒指令…", "Sending wake request…", "Отправка запроса на пробуждение…", "正在傳送喚醒指令…", "起動要求を送信中…", "깨우기 요청을 보내는 중…", "Weckanforderung wird gesendet…", "Envoi de la demande de réveil…", "Enviando solicitud de activación…", "Enviando solicitação de ativação…", "Uyandırma isteği gönderiliyor…", "שולח בקשת השכמה…"}},
+  {"唤醒指令已发送，设备启动后会显示为在线", {"唤醒指令已发送，设备启动后会显示为在线", "Wake packet sent. The device appears online once it has started", "Пакет пробуждения отправлен. Устройство появится в сети после запуска", "喚醒指令已傳送，裝置啟動後會顯示為線上", "起動パケットを送信しました。デバイスは起動後にオンラインと表示されます", "깨우기 패킷을 보냈습니다. 기기가 시작되면 온라인으로 표시됩니다", "Weckpaket gesendet. Das Gerät erscheint nach dem Start als online", "Paquet de réveil envoyé. L'appareil apparaîtra en ligne après son démarrage", "Paquete de activación enviado. El dispositivo aparecerá en línea cuando arranque", "Pacote de ativação enviado. O dispositivo aparecerá on-line após iniciar", "Uyandırma paketi gönderildi. Cihaz açıldığında çevrimiçi görünür", "חבילת ההשכמה נשלחה. המכשיר יופיע כמקוון לאחר שיופעל"}},
+  {"请输入有效的 MAC 地址", {"请输入有效的 MAC 地址", "Enter a valid MAC address", "Введите действительный MAC-адрес", "請輸入有效的 MAC 位址", "有効なMACアドレスを入力してください", "올바른 MAC 주소를 입력하세요", "Gültige MAC-Adresse eingeben", "Saisissez une adresse MAC valide", "Introduce una dirección MAC válida", "Digite um endereço MAC válido", "Geçerli bir MAC adresi girin", "יש להזין כתובת MAC תקינה"}},
+  {"请输入有效的唤醒器 ID", {"请输入有效的唤醒器 ID", "Enter a valid wake agent ID", "Введите действительный ID агента пробуждения", "請輸入有效的喚醒器 ID", "有効なウェイクエージェントIDを入力してください", "올바른 웨이크 에이전트 ID를 입력하세요", "Gültige ID des Weck-Agenten eingeben", "Saisissez un ID d'agent de réveil valide", "Introduce un ID de agente de activación válido", "Digite um ID de agente de ativação válido", "Geçerli bir uyandırma aracısı kimliği girin", "יש להזין מזהה סוכן השכמה תקין"}},
+  {"请输入唤醒密钥", {"请输入唤醒密钥", "Enter the wake key", "Введите ключ пробуждения", "請輸入喚醒金鑰", "ウェイクキーを入力してください", "웨이크 키를 입력하세요", "Weck-Schlüssel eingeben", "Saisissez la clé de réveil", "Introduce la clave de activación", "Digite a chave de ativação", "Uyandırma anahtarını girin", "יש להזין את מפתח ההשכמה"}},
+  {"唤醒器不在线", {"唤醒器不在线", "The wake agent is offline", "Агент пробуждения не в сети", "喚醒器不在線上", "ウェイクエージェントがオフラインです", "웨이크 에이전트가 오프라인입니다", "Der Weck-Agent ist offline", "L'agent de réveil est hors ligne", "El agente de activación está sin conexión", "O agente de ativação está off-line", "Uyandırma aracısı çevrimdışı", "סוכן ההשכמה אינו מקוון"}},
+  {"唤醒密钥不正确", {"唤醒密钥不正确", "The wake key is incorrect", "Неверный ключ пробуждения", "喚醒金鑰不正確", "ウェイクキーが正しくありません", "웨이크 키가 올바르지 않습니다", "Der Weck-Schlüssel ist falsch", "La clé de réveil est incorrecte", "La clave de activación es incorrecta", "A chave de ativação está incorreta", "Uyandırma anahtarı yanlış", "מפתח ההשכמה שגוי"}},
+  {"本机时间与路由器时间相差过大", {"本机时间与路由器时间相差过大", "This computer's clock differs too much from the router's", "Часы этого компьютера слишком расходятся с часами маршрутизатора", "本機時間與路由器時間相差過大", "このコンピューターとルーターの時刻が大きくずれています", "이 컴퓨터와 라우터의 시간 차이가 너무 큽니다", "Die Uhr dieses Computers weicht zu stark von der des Routers ab", "L'horloge de cet ordinateur diffère trop de celle du routeur", "El reloj de este equipo difiere demasiado del reloj del router", "O relógio deste computador difere demais do relógio do roteador", "Bu bilgisayarın saati yönlendiricinin saatinden çok farklı", "שעון המחשב שונה מדי משעון הנתב"}},
+  {"唤醒器不允许唤醒该 MAC 地址", {"唤醒器不允许唤醒该 MAC 地址", "The wake agent does not allow this MAC address", "Агент пробуждения не разрешает этот MAC-адрес", "喚醒器不允許喚醒該 MAC 位址", "ウェイクエージェントはこのMACアドレスを許可していません", "웨이크 에이전트가 이 MAC 주소를 허용하지 않습니다", "Der Weck-Agent lässt diese MAC-Adresse nicht zu", "L'agent de réveil n'autorise pas cette adresse MAC", "El agente de activación no permite esta dirección MAC", "O agente de ativação não permite este endereço MAC", "Uyandırma aracısı bu MAC adresine izin vermiyor", "סוכן ההשכמה אינו מתיר כתובת MAC זו"}},
+  {"操作过于频繁，请稍后再试", {"操作过于频繁，请稍后再试", "Too many requests. Try again later", "Слишком много запросов. Повторите попытку позже", "操作過於頻繁，請稍後再試", "リクエストが多すぎます。しばらくしてからお試しください", "요청이 너무 많습니다. 나중에 다시 시도하세요", "Zu viele Anfragen. Später erneut versuchen", "Trop de demandes. Réessayez plus tard", "Demasiadas solicitudes. Inténtalo más tarde", "Muitas solicitações. Tente novamente mais tarde", "Çok fazla istek. Daha sonra yeniden deneyin", "יותר מדי בקשות. יש לנסות שוב מאוחר יותר"}},
+  {"服务器未响应，可能不支持网络唤醒", {"服务器未响应，可能不支持网络唤醒", "No response. The server may not support Wake-on-LAN", "Нет ответа. Возможно, сервер не поддерживает Wake-on-LAN", "伺服器未回應，可能不支援網路喚醒", "応答がありません。サーバーがWake-on-LANに対応していない可能性があります", "응답이 없습니다. 서버가 Wake-on-LAN을 지원하지 않을 수 있습니다", "Keine Antwort. Der Server unterstützt Wake-on-LAN möglicherweise nicht", "Aucune réponse. Le serveur ne prend peut-être pas en charge Wake-on-LAN", "Sin respuesta. Es posible que el servidor no admita Wake-on-LAN", "Sem resposta. O servidor talvez não ofereça suporte a Wake-on-LAN", "Yanıt yok. Sunucu Wake-on-LAN'ı desteklemiyor olabilir", "אין תגובה. ייתכן שהשרת אינו תומך ב-Wake-on-LAN"}},
+  {"唤醒失败", {"唤醒失败", "Wake failed", "Не удалось разбудить", "喚醒失敗", "起動に失敗しました", "깨우기 실패", "Aufwecken fehlgeschlagen", "Échec du réveil", "Error al activar", "Falha ao ativar", "Uyandırılamadı", "ההשכמה נכשלה"}},
 };
 
 struct NamedTranslation { const char* name; const char* literal; };
@@ -921,6 +939,18 @@ inline constexpr NamedTranslation kNamedTranslations[] = {
   {"host_offline", "后台主机离线"},
   {"host_checking", "正在获取后台主机状态"},
   {"host_other_session", "后台主机位于其他 Windows 会话"},
+  {"wol_sending", "正在发送唤醒指令…"},
+  {"wol_sent", "唤醒指令已发送，设备启动后会显示为在线"},
+  {"wol_invalid_mac", "请输入有效的 MAC 地址"},
+  {"wol_invalid_agent", "请输入有效的唤醒器 ID"},
+  {"wol_missing_key", "请输入唤醒密钥"},
+  {"wol_agent_offline", "唤醒器不在线"},
+  {"wol_bad_key", "唤醒密钥不正确"},
+  {"wol_clock_skew", "本机时间与路由器时间相差过大"},
+  {"wol_mac_not_allowed", "唤醒器不允许唤醒该 MAC 地址"},
+  {"wol_rate_limited", "操作过于频繁，请稍后再试"},
+  {"wol_no_response", "服务器未响应，可能不支持网络唤醒"},
+  {"wol_failed", "唤醒失败"},
 };
 inline constexpr const char* kSlintLiterals[] = {
   "此端口已被占用，",
@@ -1161,6 +1191,12 @@ inline constexpr const char* kSlintLiterals[] = {
   "输入 IP 或域名，可指定端口",
   "请输入有效的 IP 或域名",
   "请检查同一局域网、本地名称解析和本地网络权限",
+  "网络唤醒",
+  "MAC 地址",
+  "唤醒器 ID",
+  "唤醒密钥",
+  "唤醒",
+  "唤醒器 ID 和密钥显示在 OpenWrt 的 CrossDesk WOL 页面",
 };
 }  // namespace detail
 
@@ -1475,7 +1511,19 @@ inline constexpr const char* kSlintLiterals[] = {
   X(host_online) \
   X(host_offline) \
   X(host_checking) \
-  X(host_other_session)
+  X(host_other_session) \
+  X(wol_sending) \
+  X(wol_sent) \
+  X(wol_invalid_mac) \
+  X(wol_invalid_agent) \
+  X(wol_missing_key) \
+  X(wol_agent_offline) \
+  X(wol_bad_key) \
+  X(wol_clock_skew) \
+  X(wol_mac_not_allowed) \
+  X(wol_rate_limited) \
+  X(wol_no_response) \
+  X(wol_failed)
 
 }  // namespace localization
 }  // namespace crossdesk

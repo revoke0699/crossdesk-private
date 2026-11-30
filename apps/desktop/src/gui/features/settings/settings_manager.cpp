@@ -782,6 +782,7 @@ bool SettingsManager::SelectHistoryServer() {
   owner_.thumbnail_ = store;
   history_directory_ = directory;
   ReadAliases(directory / "recent_connection_aliases.json", recent_connection_aliases_);
+  wake_targets_.Load(directory / "wake_on_lan.json");
   return true;
 }
 

@@ -3,7 +3,7 @@ import { IconButton, FontAwesomeIcons } from "common.slint";
 import { GalleryStrings } from "device_strings.slint";
 
 export global DeviceCardStyle {
-    out property <length> toolbar-width: 104px;
+    out property <length> toolbar-width: 130px;
     out property <color> offline-preview: #626870;
     out property <color> offline-background: #e4e6e9;
     out property <color> offline-border: #c9cdd2;
@@ -26,6 +26,7 @@ export component DeviceCardActions inherits Rectangle {
     in property <bool> connected: false;
     callback edit-alias();
     callback edit-groups();
+    callback wake-device();
     callback remove-device();
     callback connect-device();
     callback disconnect-device();
@@ -42,6 +43,11 @@ export component DeviceCardActions inherits Rectangle {
             icon: FontAwesomeIcons.tags;
             tooltip: GalleryStrings.texts[30];
             clicked => { root.edit-groups(); }
+        }
+        CardAction {
+            icon: FontAwesomeIcons.power-off;
+            tooltip: GalleryStrings.texts[238];
+            clicked => { root.wake-device(); }
         }
         CardAction {
             icon: FontAwesomeIcons.trash-can;

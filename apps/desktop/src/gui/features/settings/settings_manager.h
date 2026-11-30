@@ -10,6 +10,7 @@
 
 #include "thumbnail.h"
 #include "common/credential_cache.h"
+#include "runtime/wake_on_lan.h"
 
 namespace crossdesk {
 
@@ -36,6 +37,7 @@ public:
   void SetRecentConnectionAlias(const std::string &remote_id,
                                 const std::string &alias);
   void EraseRecentConnectionAlias(const std::string &remote_id);
+  wake_on_lan::Store &WakeTargets() { return wake_targets_; }
 
   // Loads the cached self-hosted identity into the owner's active connection
   // fields. Returns true only when a non-empty identity was restored.
@@ -88,6 +90,7 @@ private:
   std::map<std::filesystem::path, std::shared_ptr<Thumbnail>> history_stores_;
   std::optional<bool> save_previews_;
   Aliases recent_connection_aliases_;
+  wake_on_lan::Store wake_targets_;
 };
 
 } // namespace crossdesk

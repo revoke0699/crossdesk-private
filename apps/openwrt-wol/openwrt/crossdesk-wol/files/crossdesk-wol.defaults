@@ -1,0 +1,11 @@
+#!/bin/sh
+# Give every router its own wake key before the service is first enabled.
+[ -n "$(uci -q get crossdesk-wol.main.key)" ] && exit 0
+key="$(head -c 16 /dev/urandom | hexdump -v -e '/1 "%02x"')"
+[ ${#key} -eq 32 ] || exit 1
+uci -q batch <<EOT
+set crossdesk-wol.main=agent
+set crossdesk-wol.main.key='$key'
+commit crossdesk-wol
+EOT
+exit 0

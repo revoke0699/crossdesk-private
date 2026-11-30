@@ -183,6 +183,7 @@ export component GalleryView inherits Rectangle {
     callback add-device(string, string, string, bool) -> bool;
     callback import-recent(string) -> bool;
     callback edit-alias(string, string);
+    callback wake-device(string);
     callback edit-groups(string, string);
     callback remove-device(string);
     background: white;
@@ -534,6 +535,7 @@ export component GalleryView inherits Rectangle {
                     connected: tile.connected;
                     edit-alias => { root.action("release", ""); root.edit-alias(tile.id, tile.name); }
                     edit-groups => { root.edit-groups(tile.id, tile.name); }
+                    wake-device => { root.action("release", ""); root.wake-device(tile.id); }
                     remove-device => { root.action("release", ""); root.remove-device(tile.id); }
                     connect-device => { root.action("connect", tile.id); }
                     disconnect-device => { root.action("disconnect", tile.id); }

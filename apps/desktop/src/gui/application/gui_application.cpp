@@ -2190,6 +2190,81 @@ void GuiApplication::BindMainCallbacks(bool gallery_window) {
         reload_recent_connections_ = true;
         ui_->gallery_synced = {};
       });
+  main->on_wol_requested([this, main](slint::SharedString id) {
+    auto& targets = settings_.WakeTargets();
+    const auto target = targets.Find(std::string(id)).value_or(targets.Suggested());
+    main->set_wol_remote_id(id);
+    main->set_wol_mac(UiText(target.mac));
+    main->set_wol_agent(UiText(target.agent_id));
+    main->set_wol_key(UiText(target.key));
+    {
+      std::lock_guard<std::mutex> lock(wake_mutex_);
+      if (wake_request_id_.empty()) {
+        for (const auto& window : {ui_->main, ui_->wall}) window->set_wol_status({});
+      }
+    }
+    main->set_wol_open(true);
+  });
+  main->on_wol_submit([this, main](slint::SharedString id, slint::SharedString mac,
+                                   slint::SharedString agent, slint::SharedString key,
+                                   bool wake) {
+    const int language = localization_language_index_;
+    const auto report = [&](const std::string& text, bool failed) {
+      for (const auto& window : {ui_->main, ui_->wall}) {
+        window->set_wol_status(UiText(text));
+        window->set_wol_failed(failed);
+      }
+    };
+    const std::string remote_id(id);
+    wake_on_lan::Target target{Trim(std::string(mac)), Trim(std::string(agent)),
+                               Trim(std::string(key))};
+    auto& targets = settings_.WakeTargets();
+    if (!wake && target.mac.empty() && target.agent_id.empty() && target.key.empty()) {
+      targets.Erase(remote_id);
+    } else {
+      const auto valid_mac = wake_on_lan::NormalizeMac(target.mac);
+      if (!valid_mac) return report(localization::wol_invalid_mac[language], true);
+      const auto valid_agent = wake_on_lan::NormalizeAgentId(target.agent_id);
+      if (!valid_agent) return report(localization::wol_invalid_agent[language], true);
+      const auto valid = wake_on_lan::Normalize(target);
+      if (!valid) return report(localization::wol_missing_key[language], true);
+      target = *valid;
+      targets.Set(remote_id, target);
+      main->set_wol_mac(UiText(target.mac));
+      main->set_wol_agent(UiText(target.agent_id));
+    }
+    if (!targets.Save()) return report(localization::failed[language], true);
+    if (!wake) {
+      main->set_wol_open(false);
+      return;
+    }
+    std::string message;
+    {
+      std::lock_guard<std::mutex> lock(wake_mutex_);
+      if (!wake_request_id_.empty()) return;
+      try {
+        const auto now = std::chrono::duration_cast<std::chrono::seconds>(
+            std::chrono::system_clock::now().time_since_epoch()).count();
+        const std::string request_id = "wol-" + std::to_string(++next_wake_request_id_);
+        message = wake_on_lan::BuildRequest(target, request_id, now, wake_on_lan::Nonce()).dump();
+        wake_request_id_ = request_id;
+        wake_requested_at_ = std::chrono::steady_clock::now();
+        wake_result_ready_ = false;
+        wake_error_code_.clear();
+      } catch (const std::exception& e) {
+        LOG_ERROR("Could not build Wake-on-LAN request: {}", e.what());
+        return report(localization::wol_failed[language], true);
+      }
+    }
+    if (!peer_ || !signal_connected_.load() ||
+        PeerSendSignalMessage(peer_, message.data(), message.size()) != 0) {
+      std::lock_guard<std::mutex> lock(wake_mutex_);
+      wake_request_id_.clear();
+      return report(localization::signal_disconnected[language], true);
+    }
+    report(localization::wol_sending[language], false);
+    for (const auto& window : {ui_->main, ui_->wall}) window->set_wol_pending(true);
+  });
   main->on_recent_delete([this](slint::SharedString id) {
     const std::string remote_id(id);
     const auto connection = std::find_if(
@@ -2204,6 +2279,10 @@ void GuiApplication::BindMainCallbacks(bool gallery_window) {
       }
       settings_.EraseRecentConnectionAlias(remote_id);
       settings_.SaveRecentConnectionAliases();
+      if (settings_.WakeTargets().Find(remote_id)) {
+        settings_.WakeTargets().Erase(remote_id);
+        settings_.WakeTargets().Save();
+      }
       reload_recent_connections_ = true;
     }
   });
@@ -2911,6 +2990,7 @@ void GuiApplication::Tick() {
   PollUpdateCheck();
   HandleSessionCleanup();
   HandlePasswordChangeResult();
+  HandleWakeResult();
   HandleCredentialRecovery();
   if (!peer_) {
     signal_connection_indicator_.Reset();
@@ -3406,6 +3486,45 @@ bool GuiApplication::RequestPasswordChange(const std::string &password) {
     notify("console_password_submitted");
   }
   return true;
+}
+
+void GuiApplication::HandleWakeResult() {
+  std::string code;
+  {
+    std::lock_guard<std::mutex> lock(wake_mutex_);
+    if (wake_request_id_.empty()) return;
+    if (!wake_result_ready_) {
+      // Servers without Wake-on-LAN support silently ignore the request.
+      if (std::chrono::steady_clock::now() - wake_requested_at_ < std::chrono::seconds(10))
+        return;
+      wake_error_code_ = "NO_RESPONSE";
+    }
+    code = wake_error_code_;
+    wake_request_id_.clear();
+    wake_result_ready_ = false;
+    wake_error_code_.clear();
+  }
+  const int language = localization_language_index_;
+  std::string text;
+  if (code.empty()) text = localization::wol_sent[language];
+  else if (code == "AGENT_OFFLINE") text = localization::wol_agent_offline[language];
+  else if (code == "BAD_AUTH" || code == "AGENT_NOT_CONFIGURED") text = localization::wol_bad_key[language];
+  else if (code == "CLOCK_SKEW") text = localization::wol_clock_skew[language];
+  else if (code == "MAC_NOT_ALLOWED") text = localization::wol_mac_not_allowed[language];
+  else if (code == "RATE_LIMITED") text = localization::wol_rate_limited[language];
+  else if (code == "NO_RESPONSE") text = localization::wol_no_response[language];
+  else {
+    // The code comes from the network: show only a short plain identifier.
+    code.erase(std::remove_if(code.begin(), code.end(), [](unsigned char c) {
+      return !(std::isupper(c) || std::isdigit(c) || c == '_');
+    }), code.end());
+    text = std::string(localization::wol_failed[language]) + " (" + code.substr(0, 32) + ")";
+  }
+  for (const auto& window : {ui_->main, ui_->wall}) {
+    window->set_wol_status(UiText(text));
+    window->set_wol_failed(!code.empty());
+    window->set_wol_pending(false);
+  }
 }
 
 void GuiApplication::HandlePasswordChangeResult() {

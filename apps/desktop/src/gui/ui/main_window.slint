@@ -698,6 +698,7 @@ export component MainWindow inherits Window {
         root.recent-tooltip-id = "";
         root.recent-tooltip-index = -1;
         root.alias-open = false;
+        root.wol-open = false;
         root.rename-group-open = false;
         root.delete-open = false;
         root.disconnect-open = false;
@@ -851,6 +852,18 @@ export component MainWindow inherits Window {
     callback recent-connect(string);
     callback recent-disconnect(string);
     callback recent-edit-alias(string, string);
+    // Fills the Wake-on-LAN dialog for a device and opens it.
+    callback wol-requested(string);
+    // remote ID, MAC, agent ID, key, wake after saving.
+    callback wol-submit(string, string, string, string, bool);
+    in-out property <bool> wol-open: false;
+    in-out property <string> wol-remote-id: "";
+    in-out property <string> wol-mac: "";
+    in-out property <string> wol-agent: "";
+    in-out property <string> wol-key: "";
+    in property <string> wol-status: "";
+    in property <bool> wol-failed: false;
+    in property <bool> wol-pending: false;
     callback recent-delete(string);
     callback save-settings() -> bool;
     callback cancel-settings;
@@ -939,7 +952,7 @@ export component MainWindow inherits Window {
         && !root.self-host-settings-open && !root.about-open && !root.feedback-open
         && !root.update-dialog-visible && !root.messages-open
         && !root.confirm-registration && !root.update-confirm-open
-        && !root.reset-password-open && !root.alias-open
+        && !root.reset-password-open && !root.alias-open && !root.wol-open
         && !root.rename-group-open && !root.delete-open
         && !root.disconnect-open
         && !root.device-group-open && !root.connection-dialog-open && !root.lan-open
@@ -2092,10 +2105,11 @@ export component MainWindow inherits Window {
                                 items: [
                                     {label: GalleryStrings.texts[35], enabled: true},
                                     {label: GalleryStrings.texts[30], enabled: !connection.lan},
+                                    {label: GalleryStrings.texts[238], enabled: !connection.lan},
                                     {label: GalleryStrings.texts[95], enabled: true},
                                 ];
-                                item-icons: [FontAwesomeIcons.pen, FontAwesomeIcons.tags, FontAwesomeIcons.trash-can];
-                                destructive-index: 2;
+                                item-icons: [FontAwesomeIcons.pen, FontAwesomeIcons.tags, FontAwesomeIcons.power-off, FontAwesomeIcons.trash-can];
+                                destructive-index: 3;
                                 opened => { root.recent-tooltip-visible = false; root.copy-feedback = CopyFeedback.idle; }
                                 selected(action) => {
                                     root.copy-feedback = CopyFeedback.idle;
@@ -2106,6 +2120,8 @@ export component MainWindow inherits Window {
                                     } else if action == 1 {
                                         root.open-device-groups(connection.remote-id, connection.display-name);
                                     } else if action == 2 {
+                                        root.wol-requested(connection.remote-id);
+                                    } else if action == 3 {
                                         root.delete-remote-id = connection.remote-id;
                                         root.delete-from-gallery = false;
                                         root.delete-open = true;
@@ -2187,6 +2203,7 @@ export component MainWindow inherits Window {
                 root.alias-remote-id = id; root.alias-input = name; root.alias-open = true;
             }
             edit-groups(id, name) => { root.open-device-groups(id, name); }
+            wake-device(id) => { root.wol-requested(id); }
             remove-device(id) => {
                 root.delete-remote-id = id; root.delete-from-gallery = true; root.delete-open = true;
             }
@@ -2712,6 +2729,72 @@ export component MainWindow inherits Window {
                     alignment: center; spacing: 8px;
                     PrimaryButton { text: UiStrings.ok; clicked => { root.recent-edit-alias(root.alias-remote-id, root.alias-input); root.alias-open = false; } }
                     SecondaryButton { text: UiStrings.cancel; clicked => { root.alias-open = false; } }
+                }
+            }
+        }
+    }
+
+    // Wake-on-LAN settings and wake action for one device.
+    if root.wol-open: Rectangle {
+        background: #00000042;
+        z: 40;
+        TouchArea { clicked => { focus-sink.focus(); } }
+        DialogSurface {
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+            width: 340px;
+            height: 318px;
+            VerticalLayout {
+                padding: 20px; spacing: 8px;
+                Text {
+                    text: GalleryStrings.texts[238];
+                    color: #30343b; font-size: ImGuiFontStyle.base; font-weight: 500;
+                    horizontal-alignment: center;
+                }
+                for field[index] in [GalleryStrings.texts[239], GalleryStrings.texts[240], GalleryStrings.texts[241]]: HorizontalLayout {
+                    spacing: 8px;
+                    Text {
+                        width: 104px; text: field; color: #30343b; font-size: 12px;
+                        vertical-alignment: center; overflow: elide;
+                    }
+                    RoundedLineEdit {
+                        height: 28px;
+                        enabled: !root.wol-pending;
+                        normal-outline-color: UiSurface.edge;
+                        input-type: index == 2 ? InputType.password : InputType.text;
+                        placeholder-text: index == 0 ? "aa:bb:cc:dd:ee:ff" : "";
+                        text: index == 0 ? root.wol-mac : index == 1 ? root.wol-agent : root.wol-key;
+                        edited => {
+                            if index == 0 { root.wol-mac = self.text; }
+                            else if index == 1 { root.wol-agent = self.text; }
+                            else { root.wol-key = self.text; }
+                        }
+                    }
+                }
+                Text {
+                    text: GalleryStrings.texts[243];
+                    color: #68707a; font-size: 11px; wrap: word-wrap;
+                }
+                Text {
+                    vertical-stretch: 1;
+                    text: root.wol-status;
+                    color: root.wol-failed ? #c0392b : #2e7d32;
+                    font-size: 12px; wrap: word-wrap;
+                    horizontal-alignment: center; vertical-alignment: center;
+                }
+                HorizontalLayout {
+                    alignment: center; spacing: 8px;
+                    PrimaryButton {
+                        text: GalleryStrings.texts[242];
+                        enabled: !root.wol-pending;
+                        clicked => { root.wol-submit(root.wol-remote-id, root.wol-mac, root.wol-agent, root.wol-key, true); }
+                    }
+                    SecondaryButton {
+                        text: GalleryStrings.texts[34];
+                        enabled: !root.wol-pending;
+                        clicked => { root.wol-submit(root.wol-remote-id, root.wol-mac, root.wol-agent, root.wol-key, false); }
+                    }
+                    SecondaryButton { text: UiStrings.cancel; clicked => { root.wol-open = false; } }
                 }
             }
         }

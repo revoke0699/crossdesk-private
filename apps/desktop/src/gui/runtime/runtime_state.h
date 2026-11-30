@@ -176,6 +176,13 @@ struct PasswordChangeState {
   enum class CredentialRecoveryAction {
     Idle, RetryActive, PromotePending, ClearPending, ResumePending
   };
+  // A Wake-on-LAN request waiting for the agent's answer.
+  std::mutex wake_mutex_;
+  uint64_t next_wake_request_id_ = 0;
+  std::string wake_request_id_;
+  std::chrono::steady_clock::time_point wake_requested_at_;
+  bool wake_result_ready_ = false;
+  std::string wake_error_code_;
   std::mutex password_change_mutex_;
   uint64_t next_password_change_request_id_ = 0;
   bool password_change_pending_ = false;

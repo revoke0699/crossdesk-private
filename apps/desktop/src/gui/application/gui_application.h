@@ -79,6 +79,7 @@ private:
   void ShareLocalCursorState();
   bool RequestPasswordChange(const std::string &password);
   void HandlePasswordChangeResult();
+  void HandleWakeResult();
   void HandleCredentialRecovery();
   void SyncMainWindow();
   void ShowGalleryWindow();

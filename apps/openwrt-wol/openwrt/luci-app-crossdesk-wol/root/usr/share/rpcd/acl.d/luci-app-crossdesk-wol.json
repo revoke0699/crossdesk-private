@@ -1,0 +1,14 @@
+{
+	"luci-app-crossdesk-wol": {
+		"description": "Grant access to the CrossDesk Wake-on-LAN agent",
+		"read": {
+			"file": {
+				"/var/run/crossdesk-wol.json": [ "read" ]
+			},
+			"uci": [ "crossdesk-wol" ]
+		},
+		"write": {
+			"uci": [ "crossdesk-wol" ]
+		}
+	}
+}
