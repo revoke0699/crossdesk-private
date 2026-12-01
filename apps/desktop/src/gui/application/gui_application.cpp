@@ -1115,6 +1115,22 @@ slint::PhysicalPosition DesktopPhysicalPosition(slint::LogicalPosition position,
       slint::Point<int32_t>{int32_t(std::lround(position.x * scale)),
                             int32_t(std::lround(position.y * scale))});
 }
+
+// Window state before version 3 divided the whole physical position by the
+// display scale, without keeping the display origin.
+slint::LogicalPosition MigrateLegacyLogicalPosition(
+    slint::LogicalPosition position) {
+  for (const auto& display : DesktopDisplays()) {
+    const float x = position.x * display.scale;
+    const float y = position.y * display.scale;
+    if (DisplayContains(display.bounds, x, y))
+      return DesktopLogicalPosition(
+          slint::PhysicalPosition(slint::Point<int32_t>{
+              int32_t(std::lround(x)), int32_t(std::lround(y))}),
+          display.scale);
+  }
+  return position;
+}
 #endif
 
 }  // namespace
@@ -1689,7 +1705,12 @@ void GuiApplication::InitializeUi() {
         const float px = saved.at(x).get<float>();
         const float py = saved.at(y).get<float>();
         if (!std::isfinite(px) || !std::isfinite(py)) return std::nullopt;
-        return slint::LogicalPosition(slint::Point<float>{px, py});
+        const slint::LogicalPosition position(slint::Point<float>{px, py});
+#if !defined(__APPLE__)
+        if (saved.value("version", 1) < 3)
+          return MigrateLegacyLogicalPosition(position);
+#endif
+        return position;
       };
       const int width = std::clamp(
           saved.value("width", int(default_gallery_size.width)), 640, 7680);
@@ -6367,7 +6388,7 @@ void GuiApplication::SaveGalleryWindowState() {
       ui_->gallery_transition.Active()) return;
   const auto now = std::chrono::steady_clock::now();
   if (now - ui_->window_saved > 1s || exit_) {
-    nlohmann::json state{{"version", 2},
+    nlohmann::json state{{"version", 3},
                          {"tile_width", ui_->wall->get_gallery_tile_width()},
                          {"focus_rail_height", ui_->wall->get_gallery_focus_rail_height()},
                          {"fullscreen", ui_->gallery_window.wall_fullscreen},
