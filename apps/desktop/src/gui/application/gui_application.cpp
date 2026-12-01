@@ -1030,6 +1030,83 @@ void DragWindow(WindowHandle& component, int phase, float mouse_x,
   state.last_local_y = mouse_y;
 }
 
+// Saved window positions are logical desktop coordinates. macOS desktop
+// coordinates are already points, while a physical window position there is
+// relative to the window's current backing scale. Elsewhere desktop
+// coordinates are physical, so convert with the scale of the display that
+// contains the coordinate rather than the scale of the window.
+constexpr int kWindowRestoreTimeoutTicks = 120;
+
+struct DesktopDisplay {
+  SDL_Rect bounds{}, usable{};
+  float scale = 1;
+};
+
+struct LogicalRect {
+  float x = 0, y = 0, w = 0, h = 0;
+};
+
+std::vector<DesktopDisplay> DesktopDisplays() {
+  std::vector<DesktopDisplay> result;
+  int count = 0;
+  SDL_DisplayID* displays = SDL_GetDisplays(&count);
+  for (int i = 0; displays && i < count; ++i) {
+    DesktopDisplay display;
+    if (!SDL_GetDisplayBounds(displays[i], &display.bounds)) continue;
+    if (!SDL_GetDisplayUsableBounds(displays[i], &display.usable))
+      display.usable = display.bounds;
+#if !defined(__APPLE__)
+    const float scale = SDL_GetDisplayContentScale(displays[i]);
+    if (std::isfinite(scale) && scale > 0) display.scale = scale;
+#endif
+    result.push_back(display);
+  }
+  SDL_free(displays);
+  return result;
+}
+
+bool DisplayContains(const SDL_Rect& bounds, float x, float y) {
+  return x >= bounds.x && x < bounds.x + bounds.w && y >= bounds.y &&
+         y < bounds.y + bounds.h;
+}
+
+LogicalRect DisplayLogicalRect(const SDL_Rect& bounds, float scale) {
+  return {bounds.x / scale, bounds.y / scale, bounds.w / scale,
+          bounds.h / scale};
+}
+
+slint::LogicalPosition DesktopLogicalPosition(slint::PhysicalPosition position,
+                                              float window_scale) {
+  float scale = std::max(window_scale, 1.0f);
+#if !defined(__APPLE__)
+  for (const auto& display : DesktopDisplays()) {
+    if (DisplayContains(display.bounds, float(position.x), float(position.y))) {
+      scale = display.scale;
+      break;
+    }
+  }
+#endif
+  return slint::LogicalPosition(
+      slint::Point<float>{position.x / scale, position.y / scale});
+}
+
+#if !defined(__APPLE__)
+slint::PhysicalPosition DesktopPhysicalPosition(slint::LogicalPosition position,
+                                                float window_scale) {
+  float scale = std::max(window_scale, 1.0f);
+  for (const auto& display : DesktopDisplays()) {
+    if (DisplayContains(display.bounds, position.x * display.scale,
+                        position.y * display.scale)) {
+      scale = display.scale;
+      break;
+    }
+  }
+  return slint::PhysicalPosition(
+      slint::Point<int32_t>{int32_t(std::lround(position.x * scale)),
+                            int32_t(std::lround(position.y * scale))});
+}
+#endif
+
 }  // namespace
 
 struct GuiApplication::StreamView {
@@ -1127,7 +1204,6 @@ struct GuiApplication::SlintUi {
   gallery::WindowState connection_window, gallery_window;
   gallery::FullscreenTransition gallery_transition;
   int restore_ticks[2] = {};
-  float loaded_window_scale[2] = {};
   bool gallery_shown = false;
   std::optional<slint::PhysicalSize> observed_gallery_size;
   struct Preview {
@@ -1597,8 +1673,14 @@ void GuiApplication::InitializeUi() {
     std::ifstream file(std::filesystem::path(cache_path_) / "deskhub.json.window");
     if (file) {
       const auto saved = nlohmann::json::parse(file);
-      const float scale = std::max(ui_->main->window().scale_factor(), 1.0f);
-      ui_->loaded_window_scale[0] = ui_->loaded_window_scale[1] = scale;
+      const auto saved_position = [&saved](const char* x, const char* y)
+          -> std::optional<slint::LogicalPosition> {
+        if (!saved.contains(x) || !saved.contains(y)) return std::nullopt;
+        const float px = saved.at(x).get<float>();
+        const float py = saved.at(y).get<float>();
+        if (!std::isfinite(px) || !std::isfinite(py)) return std::nullopt;
+        return slint::LogicalPosition(slint::Point<float>{px, py});
+      };
       const int width = std::clamp(
           saved.value("width", int(default_gallery_size.width)), 640, 7680);
       const int height = std::clamp(
@@ -1614,16 +1696,9 @@ void GuiApplication::InitializeUi() {
       if (saved.value("version", 1) < 2)
         ui_->gallery_window.wall_maximized = false;
 #endif
-      if (saved.contains("wall_x"))
-        ui_->gallery_window.wall_position =
-            slint::PhysicalPosition(slint::Point<int32_t>{
-                int(saved.at("wall_x").get<float>() * scale),
-                int(saved.at("wall_y").get<float>() * scale)});
-      if (saved.contains("connection_x"))
-        ui_->connection_window.connection_position =
-            slint::PhysicalPosition(slint::Point<int32_t>{
-                int(saved.at("connection_x").get<float>() * scale),
-                int(saved.at("connection_y").get<float>() * scale)});
+      ui_->gallery_window.wall_position = saved_position("wall_x", "wall_y");
+      ui_->connection_window.connection_position =
+          saved_position("connection_x", "connection_y");
       const float tile_width = saved.value("tile_width", 216.0f);
       if (std::isfinite(tile_width))
         // The rendered grid constrains the restored width to available space.
@@ -6282,10 +6357,6 @@ void GuiApplication::SaveGalleryWindowState() {
       ui_->gallery_transition.Active()) return;
   const auto now = std::chrono::steady_clock::now();
   if (now - ui_->window_saved > 1s || exit_) {
-    const float scale = ui_->loaded_window_scale[1] > 0
-        ? ui_->loaded_window_scale[1]
-        : std::max(ui_->wall->window().scale_factor(), 1.0f);
-    const float connection_scale = std::max(ui_->main->window().scale_factor(), 1.0f);
     nlohmann::json state{{"version", 2},
                          {"tile_width", ui_->wall->get_gallery_tile_width()},
                          {"focus_rail_height", ui_->wall->get_gallery_focus_rail_height()},
@@ -6296,14 +6367,12 @@ void GuiApplication::SaveGalleryWindowState() {
       state["height"] = int(std::lround(ui_->gallery_window.wall_size->height));
     }
     if (ui_->gallery_window.wall_position) {
-      state["wall_x"] = ui_->gallery_window.wall_position->x / scale;
-      state["wall_y"] = ui_->gallery_window.wall_position->y / scale;
+      state["wall_x"] = ui_->gallery_window.wall_position->x;
+      state["wall_y"] = ui_->gallery_window.wall_position->y;
     }
     if (ui_->connection_window.connection_position) {
-      state["connection_x"] =
-          ui_->connection_window.connection_position->x / connection_scale;
-      state["connection_y"] =
-          ui_->connection_window.connection_position->y / connection_scale;
+      state["connection_x"] = ui_->connection_window.connection_position->x;
+      state["connection_y"] = ui_->connection_window.connection_position->y;
     }
     const auto text = state.dump();
     if (text != ui_->saved_window_signature &&
@@ -6858,18 +6927,7 @@ void GuiApplication::RestoreWindowGeometry(bool before_show,
   const bool wall_mode = gallery_window;
   const float compact_width = component->get_minimum_window_width();
   const float compact_height = component->get_minimum_window_height();
-  if (!before_show && ui_->loaded_window_scale[gallery_window] > 0) {
-    const float ratio = window.scale_factor() / ui_->loaded_window_scale[gallery_window];
-    if (placement.wall_position) {
-      placement.wall_position->x *= ratio;
-      placement.wall_position->y *= ratio;
-    }
-    if (placement.connection_position) {
-      placement.connection_position->x *= ratio;
-      placement.connection_position->y *= ratio;
-    }
-    ui_->loaded_window_scale[gallery_window] = 0;
-  }
+  const float scale = std::max(window.scale_factor(), 1.0f);
   auto target_size = placement.RestoreSize(wall_mode, window.scale_factor(),
                                          compact_height, compact_width);
   const auto& position = gallery_window
@@ -6880,49 +6938,43 @@ void GuiApplication::RestoreWindowGeometry(bool before_show,
     auto safe_position = *position;
     // Clamp the requested geometry, never a stale size read immediately
     // after set_size while the compositor is still applying constraints.
-    auto safe_size = target_size;
-    SDL_Rect available{};
-    int display_count = 0;
-    SDL_DisplayID* displays = SDL_GetDisplays(&display_count);
+    float safe_width = target_size.width / scale;
+    float safe_height = target_size.height / scale;
+    LogicalRect available{};
     bool found = false;
-    for (int i = 0; displays && i < display_count; ++i) {
-      SDL_Rect bounds{};
-      if (!SDL_GetDisplayUsableBounds(displays[i], &bounds)) continue;
-#if defined(__APPLE__)
-      const float scale = window.scale_factor();
-      bounds.x *= scale;
-      bounds.y *= scale;
-      bounds.w *= scale;
-      bounds.h *= scale;
-#endif
+    const auto displays = DesktopDisplays();
+    for (size_t i = 0; i < displays.size(); ++i) {
+      const auto bounds =
+          DisplayLogicalRect(displays[i].usable, displays[i].scale);
       if (i == 0) available = bounds;
       if (position->x < bounds.x + bounds.w - 60 &&
-          position->x + int(safe_size.width) > bounds.x + 60 &&
+          position->x + safe_width > bounds.x + 60 &&
           position->y >= bounds.y && position->y < bounds.y + bounds.h - 60) {
         available = bounds;
         found = true;
         break;
       }
     }
-    SDL_free(displays);
     // Preserve a reachable window's anchor, including intentional edge
     // placement. Only recover coordinates when its display is unavailable.
     if (!found && available.w > 0 && available.h > 0) {
-      const auto margin = uint32_t(32 * window.scale_factor());
-      const auto minimum = placement.RestoreSize(false, window.scale_factor(),
-                                               compact_height, compact_width);
-      safe_size.width = std::max(minimum.width,
-          std::min(safe_size.width, uint32_t(available.w)));
-      safe_size.height = std::max(minimum.height, std::min(
-          safe_size.height, uint32_t(std::max(1, available.h - int(margin)))));
+      constexpr float margin = 32;
+      const auto minimum = placement.RestoreSize(false, 1.0f, compact_height,
+                                                 compact_width);
+      safe_width = std::max(float(minimum.width),
+                            std::min(safe_width, available.w));
+      safe_height = std::max(float(minimum.height),
+          std::min(safe_height, std::max(1.0f, available.h - margin)));
       safe_position.x = std::clamp(
           safe_position.x, available.x,
-          available.x + std::max(0, available.w - int(safe_size.width)));
+          available.x + std::max(0.0f, available.w - safe_width));
       safe_position.y = std::clamp(
           safe_position.y, available.y,
-          available.y +
-              std::max(0, available.h - int(safe_size.height) - int(margin)));
-      if (wall_mode) target_size = safe_size;
+          available.y + std::max(0.0f, available.h - safe_height - margin));
+      if (wall_mode)
+        target_size = slint::PhysicalSize(slint::Size<uint32_t>{
+            uint32_t(std::lround(safe_width * scale)),
+            uint32_t(std::lround(safe_height * scale))});
     }
     restore_position = safe_position;
   }
@@ -6937,7 +6989,17 @@ void GuiApplication::RestoreWindowGeometry(bool before_show,
   }
   const bool normal_restored = placement.NormalSizeRestored(current_size, target_size);
   if (!normal_restored) window.set_size(target_size);
-  if (restore_position) window.set_position(*restore_position);
+  // A position that cannot settle (for example across displays with different
+  // scales) must not keep moving the window after the restore timed out.
+  if (restore_position &&
+      ui_->restore_ticks[gallery_window] < kWindowRestoreTimeoutTicks) {
+#if defined(__APPLE__)
+    window.set_position(*restore_position);
+#else
+    window.set_position(
+        DesktopPhysicalPosition(*restore_position, window.scale_factor()));
+#endif
+  }
   if (normal_restored && wall_mode) {
     if (placement.wall_maximized &&
         !placement.wall_fullscreen) {
@@ -6975,7 +7037,10 @@ void GuiApplication::SyncWindowGeometry(bool gallery_window) {
   const bool fullscreen = window.is_fullscreen();
   const bool maximized = window.is_maximized();
 #endif
-  if (!transitioning && placement.RecoverSizeMismatch(wall_mode, window.position(), current_size,
+  const auto logical_position =
+      DesktopLogicalPosition(window.position(), window.scale_factor());
+  if (!placement.Restoring()) ui_->restore_ticks[gallery_window] = 0;
+  if (!transitioning && placement.RecoverSizeMismatch(wall_mode, logical_position, current_size,
                                  window.scale_factor(), window.is_visible(),
                                  window.is_minimized(), fullscreen, maximized,
                                  compact_height, compact_width)) {
@@ -6986,10 +7051,11 @@ void GuiApplication::SyncWindowGeometry(bool gallery_window) {
              wall_mode, current_size.width, current_size.height,
              window.scale_factor(), target.width, target.height);
   }
-  if (placement.Restoring() && ++ui_->restore_ticks[gallery_window] == 120) {
+  if (placement.Restoring() &&
+      ++ui_->restore_ticks[gallery_window] == kWindowRestoreTimeoutTicks) {
     const auto target = placement.RestoreSize(wall_mode, window.scale_factor(),
                                             compact_height, compact_width);
-    LOG_WARN("DeskHub window restore delayed: wall={} client={}x{} target={}x{} scale={} fullscreen={} maximized={}",
+    LOG_WARN("DeskHub window restore delayed; keeping current position: wall={} client={}x{} target={}x{} scale={} fullscreen={} maximized={}",
              wall_mode, current_size.width, current_size.height, target.width,
              target.height, window.scale_factor(), fullscreen, maximized);
   }
@@ -7001,7 +7067,7 @@ void GuiApplication::SyncWindowGeometry(bool gallery_window) {
                wall_mode ? "wall" : "connection", current_size.width,
                current_size.height, window.scale_factor(), fullscreen, maximized);
   } else if (window.is_visible() && !window.is_minimized() && !transitioning) {
-    placement.Observe(wall_mode, window.position(), current_size, window.scale_factor(),
+    placement.Observe(wall_mode, logical_position, current_size, window.scale_factor(),
                       fullscreen, maximized, compact_height, compact_width);
   }
 }

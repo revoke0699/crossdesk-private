@@ -18,11 +18,12 @@ namespace crossdesk::gallery {
 struct WindowState {
   bool wall_fullscreen = false;
   bool wall_maximized = false;
-  // Store client dimensions in logical pixels, independent of the display DPI.
+  // Store client dimensions and desktop positions in logical pixels,
+  // independent of the DPI of whichever display currently hosts the window.
   std::optional<slint::LogicalSize> wall_size;
-  std::optional<slint::PhysicalPosition> wall_position, connection_position;
+  std::optional<slint::LogicalPosition> wall_position, connection_position;
 
-  void Observe(bool wall, slint::PhysicalPosition position,
+  void Observe(bool wall, slint::LogicalPosition position,
                slint::PhysicalSize size, float scale, bool fullscreen,
                bool maximized, float compact_height = 486,
                float compact_width = 640) {
@@ -45,7 +46,7 @@ struct WindowState {
     }
   }
 
-  bool RecoverSizeMismatch(bool wall, slint::PhysicalPosition position,
+  bool RecoverSizeMismatch(bool wall, slint::LogicalPosition position,
                          slint::PhysicalSize size, float scale, bool visible,
                          bool minimized, bool fullscreen, bool maximized,
                          float compact_height = 486,
@@ -100,7 +101,7 @@ struct WindowState {
 
   void PrepareForShow(slint::Window &window, bool wall,
                       slint::PhysicalSize size,
-                      std::optional<slint::PhysicalPosition> position,
+                      std::optional<slint::LogicalPosition> position,
                       float initial_y_offset = 0) {
     const float scale = std::max(window.scale_factor(), 1.0f);
     // The actual display scale is resolved when the native window is created.
@@ -109,8 +110,8 @@ struct WindowState {
         slint::Size<float>{size.width / scale, size.height / scale}));
     if (position) {
       (wall ? wall_position : connection_position) = position;
-      window.set_position(slint::LogicalPosition(slint::Point<float>{
-          position->x / scale, position->y / scale + initial_y_offset}));
+      window.set_position(slint::LogicalPosition(
+          slint::Point<float>{position->x, position->y + initial_y_offset}));
     }
   }
   bool Restoring() const { return phase_ != Phase::Idle; }
