@@ -1033,8 +1033,8 @@ void DragWindow(WindowHandle& component, int phase, float mouse_x,
 // Saved window positions are logical desktop coordinates. macOS desktop
 // coordinates are already points, while a physical window position there is
 // relative to the window's current backing scale. Elsewhere desktop
-// coordinates are physical, so convert with the scale of the display that
-// contains the coordinate rather than the scale of the window.
+// coordinates are physical: each display keeps its physical origin and is
+// scaled from it by its own scale, so logical display areas never overlap.
 constexpr int kWindowRestoreTimeoutTicks = 120;
 
 struct DesktopDisplay {
@@ -1070,22 +1070,31 @@ bool DisplayContains(const SDL_Rect& bounds, float x, float y) {
          y < bounds.y + bounds.h;
 }
 
-LogicalRect DisplayLogicalRect(const SDL_Rect& bounds, float scale) {
-  return {bounds.x / scale, bounds.y / scale, bounds.w / scale,
-          bounds.h / scale};
+LogicalRect DisplayLogicalRect(const DesktopDisplay& display,
+                               const SDL_Rect& area) {
+  const auto& origin = display.bounds;
+  return {origin.x + (area.x - origin.x) / display.scale,
+          origin.y + (area.y - origin.y) / display.scale,
+          area.w / display.scale, area.h / display.scale};
+}
+
+bool LogicalRectContains(const LogicalRect& rect, float x, float y) {
+  return x >= rect.x && x < rect.x + rect.w && y >= rect.y &&
+         y < rect.y + rect.h;
 }
 
 slint::LogicalPosition DesktopLogicalPosition(slint::PhysicalPosition position,
                                               float window_scale) {
-  float scale = std::max(window_scale, 1.0f);
 #if !defined(__APPLE__)
   for (const auto& display : DesktopDisplays()) {
-    if (DisplayContains(display.bounds, float(position.x), float(position.y))) {
-      scale = display.scale;
-      break;
-    }
+    const auto& origin = display.bounds;
+    if (DisplayContains(origin, float(position.x), float(position.y)))
+      return slint::LogicalPosition(slint::Point<float>{
+          origin.x + (position.x - origin.x) / display.scale,
+          origin.y + (position.y - origin.y) / display.scale});
   }
 #endif
+  const float scale = std::max(window_scale, 1.0f);
   return slint::LogicalPosition(
       slint::Point<float>{position.x / scale, position.y / scale});
 }
@@ -1093,14 +1102,15 @@ slint::LogicalPosition DesktopLogicalPosition(slint::PhysicalPosition position,
 #if !defined(__APPLE__)
 slint::PhysicalPosition DesktopPhysicalPosition(slint::LogicalPosition position,
                                                 float window_scale) {
-  float scale = std::max(window_scale, 1.0f);
   for (const auto& display : DesktopDisplays()) {
-    if (DisplayContains(display.bounds, position.x * display.scale,
-                        position.y * display.scale)) {
-      scale = display.scale;
-      break;
-    }
+    const auto& origin = display.bounds;
+    if (LogicalRectContains(DisplayLogicalRect(display, origin), position.x,
+                            position.y))
+      return slint::PhysicalPosition(slint::Point<int32_t>{
+          int32_t(std::lround(origin.x + (position.x - origin.x) * display.scale)),
+          int32_t(std::lround(origin.y + (position.y - origin.y) * display.scale))});
   }
+  const float scale = std::max(window_scale, 1.0f);
   return slint::PhysicalPosition(
       slint::Point<int32_t>{int32_t(std::lround(position.x * scale)),
                             int32_t(std::lround(position.y * scale))});
@@ -6942,14 +6952,15 @@ void GuiApplication::RestoreWindowGeometry(bool before_show,
     float safe_height = target_size.height / scale;
     LogicalRect available{};
     bool found = false;
+    // Keep the reachability threshold at 60 physical pixels.
+    const float edge = 60 / scale;
     const auto displays = DesktopDisplays();
     for (size_t i = 0; i < displays.size(); ++i) {
-      const auto bounds =
-          DisplayLogicalRect(displays[i].usable, displays[i].scale);
+      const auto bounds = DisplayLogicalRect(displays[i], displays[i].usable);
       if (i == 0) available = bounds;
-      if (position->x < bounds.x + bounds.w - 60 &&
-          position->x + safe_width > bounds.x + 60 &&
-          position->y >= bounds.y && position->y < bounds.y + bounds.h - 60) {
+      if (position->x < bounds.x + bounds.w - edge &&
+          position->x + safe_width > bounds.x + edge &&
+          position->y >= bounds.y && position->y < bounds.y + bounds.h - edge) {
         available = bounds;
         found = true;
         break;
