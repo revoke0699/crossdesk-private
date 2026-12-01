@@ -770,6 +770,28 @@ MiniRtcParams MakeParams(const RTCState &state, const std::string &user_id,
   _presenceGeneration.fetch_add(1);
 }
 
+- (void)sendWakeRequest:(NSData *)request requestID:(NSString *)requestID {
+  NSData *payload = [request copy];
+  NSString *identifier = [requestID copy];
+  dispatch_async(_rtcQueue, ^{
+    if (self->_state->identity_peer && self->_state->identity_ready &&
+        !self->_state->identity_base.empty() &&
+        MiniRtcSendSignalMessage(self->_state->identity_peer,
+                                 static_cast<const char *>(payload.bytes),
+                                 payload.length) == 0) return;
+    NSData *failure = [NSJSONSerialization
+        dataWithJSONObject:@{@"type": @"wol_result", @"request_id": identifier,
+                             @"status": @"failed", @"error_code": @"NOT_CONNECTED"}
+                   options:0 error:nil];
+    DispatchMain(^{
+      id<CrossDeskRTCBridgeDelegate> delegate = self.delegate;
+      if (failure && [delegate respondsToSelector:@selector(rtcBridge:didReceiveWakeResult:)]) {
+        [delegate rtcBridge:self didReceiveWakeResult:failure];
+      }
+    });
+  });
+}
+
 - (void)sendAnnouncementRequest:(NSData *)request requestID:(NSString *)requestID {
   NSData *payload = [request copy];
   NSString *identifier = [requestID copy];
@@ -1562,6 +1584,18 @@ MiniRtcParams MakeParams(const RTCState &state, const std::string &user_id,
           [self.delegate rtcBridge:self joinDelivery:status remoteID:remote];
       });
     }
+    return;
+  }
+
+  if ([type isEqualToString:@"wol_result"]) {
+    DispatchMain(^{
+      if (generation != self->_identityGeneration.load() ||
+          signal_generation != self->_signalGeneration.load()) return;
+      id<CrossDeskRTCBridgeDelegate> delegate = self.delegate;
+      if ([delegate respondsToSelector:@selector(rtcBridge:didReceiveWakeResult:)]) {
+        [delegate rtcBridge:self didReceiveWakeResult:payload];
+      }
+    });
     return;
   }
 

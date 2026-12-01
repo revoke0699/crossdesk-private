@@ -115,6 +115,8 @@ typedef struct {
 - (void)rtcBridge:(CrossDeskRTCBridge *)bridge
     didFailAnnouncementRequest:(NSString *)requestID;
 - (void)rtcBridge:(CrossDeskRTCBridge *)bridge
+    didReceiveWakeResult:(NSData *)message;
+- (void)rtcBridge:(CrossDeskRTCBridge *)bridge
     didReceiveCursorVisible:(BOOL)visible
                       shape:(NSInteger)shape
              positionUpdate:(BOOL)positionUpdate
@@ -192,6 +194,10 @@ typedef struct {
 - (void)invalidatePresence;
 - (void)sendAnnouncementRequest:(NSData *)request requestID:(NSString *)requestID
     NS_SWIFT_NAME(sendAnnouncementRequest(_:requestID:));
+/// Sends a signed wol_wake request; a request that cannot be sent is reported
+/// to the delegate as a failed wake result.
+- (void)sendWakeRequest:(NSData *)request requestID:(NSString *)requestID
+    NS_SWIFT_NAME(sendWakeRequest(_:requestID:));
 
 - (void)connectToRemoteID:(NSString *)remoteID
                  password:(NSString *)password

@@ -411,6 +411,9 @@ final class RemoteSessionModel: NSObject, ObservableObject, CrossDeskRTCBridgeDe
     private var pendingPresenceRemoteID: String?
     private var presenceProbeGeneration: UInt64 = 0
     @Published private(set) var signalConnected = false
+    @Published private(set) var wakeStatus = WakeStatus.idle
+    private var wakeRequestID = ""
+    private var wakeRequestCount = 0
     @Published private(set) var signalHasError = false
     private var presenceIsForeground = false
     private var awaitingPresenceSnapshot = true
@@ -1039,7 +1042,67 @@ final class RemoteSessionModel: NSObject, ObservableObject, CrossDeskRTCBridgeDe
         recentConnections = updated
     }
 
+    private var wakeSuggestionAccount: String { history.key + "/wake-suggestion" }
+
+    func wakeTarget(for connection: RecentConnection) -> WakeTarget {
+        if let saved = WakeTargetStore.target(for: history.account(for: connection.id)) { return saved }
+        // A router usually wakes several machines; reuse its ID and key.
+        var suggestion = WakeTargetStore.target(for: wakeSuggestionAccount) ?? WakeTarget()
+        suggestion.mac = ""
+        return suggestion
+    }
+
+    func resetWakeStatus() {
+        wakeRequestID = ""
+        wakeStatus = .idle
+    }
+
+    /// Saves the target for this device and optionally sends the wake request.
+    /// Returns a message describing invalid input, or nil.
+    func submitWakeTarget(_ draft: WakeTarget, for connection: RecentConnection, wake: Bool) -> String? {
+        resetWakeStatus()
+        let key = draft.key.trimmingCharacters(in: .whitespacesAndNewlines)
+        let account = history.account(for: connection.id)
+        if !wake, draft.mac.trimmingCharacters(in: .whitespaces).isEmpty {
+            WakeTargetStore.remove(for: account)
+            return nil
+        }
+        guard let mac = WakeTarget.normalizedMAC(draft.mac) else {
+            return NSLocalizedString("请输入有效的 MAC 地址", comment: "")
+        }
+        guard let agentID = WakeTarget.normalizedAgentID(draft.agentID) else {
+            return NSLocalizedString("请输入有效的唤醒器 ID", comment: "")
+        }
+        guard !key.isEmpty else { return NSLocalizedString("请输入唤醒密钥", comment: "") }
+        let target = WakeTarget(mac: mac, agentID: agentID, key: key)
+        guard WakeTargetStore.save(target, for: account) else {
+            return NSLocalizedString("安全存储不可用，请解锁设备后重试", comment: "")
+        }
+        WakeTargetStore.save(target, for: wakeSuggestionAccount)
+        guard wake else { return nil }
+
+        wakeRequestCount += 1
+        let requestID = "wol-\(wakeRequestCount)"
+        guard hasNetworkConsent, signalConnected,
+              let request = target.request(id: requestID,
+                                           timestamp: Int64(Date().timeIntervalSince1970),
+                                           nonce: WakeTarget.nonce()) else {
+            wakeStatus = .failure(code: "NOT_CONNECTED")
+            return nil
+        }
+        wakeRequestID = requestID
+        wakeStatus = .sending
+        bridge.sendWakeRequest(request, requestID: requestID)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 10) { [weak self] in
+            guard let self, self.wakeRequestID == requestID else { return }
+            self.wakeRequestID = ""
+            self.wakeStatus = .failure(code: "NO_RESPONSE")
+        }
+        return nil
+    }
+
     func removeRecentConnection(_ connection: RecentConnection) {
+        WakeTargetStore.remove(for: history.account(for: connection.id))
         let account = credentialAccount(for: connection.id)
         let updated = recentConnections.filter { $0.remoteID != connection.remoteID }
         if connection.credentialRef != nil {
@@ -1527,6 +1590,17 @@ final class RemoteSessionModel: NSObject, ObservableObject, CrossDeskRTCBridgeDe
             announcements.catalogChanged(resetPages: object?["reset_pages"] as? Bool == true)
         } else {
             announcements.receive(message)
+        }
+    }
+
+    func rtcBridge(_ bridge: CrossDeskRTCBridge, didReceiveWakeResult message: Data) {
+        guard let object = (try? JSONSerialization.jsonObject(with: message)) as? [String: Any],
+              !wakeRequestID.isEmpty, object["request_id"] as? String == wakeRequestID else { return }
+        wakeRequestID = ""
+        if object["status"] as? String == "ok" {
+            wakeStatus = .sent
+        } else {
+            wakeStatus = .failure(code: object["error_code"] as? String ?? "")
         }
     }
 

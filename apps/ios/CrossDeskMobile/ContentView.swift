@@ -203,6 +203,7 @@ private struct ConnectionHomeView: View {
     @State private var promptRememberPassword = false
     @State private var groupFilter: String?
     @State private var groupDevice: RecentConnection?
+    @State private var wakeDevice: RecentConnection?
     @State private var groupToDelete: (name: String, history: ConnectionHistory)?
 
     private let connectionAccent = Color(red: 0.18, green: 0.48, blue: 0.86)
@@ -351,7 +352,15 @@ private struct ConnectionHomeView: View {
             }
             .presentationDetents([.medium, .large])
         }
+        .sheet(item: $wakeDevice) { device in
+            WakeOnLanSheet(device: device, initial: session.wakeTarget(for: device),
+                           status: session.wakeStatus) { target, wake in
+                session.submitWakeTarget(target, for: device, wake: wake)
+            }
+            .presentationDetents([.medium, .large])
+        }
         .onValueChange(of: session.history) { _ in
+            wakeDevice = nil
             passwordPromptVisible = false
             promptRemoteID = ""
             promptPassword = ""
@@ -620,6 +629,10 @@ private struct ConnectionHomeView: View {
                                 },
                                 rename: { session.editRecentConnection(connection.id, alias: $0) },
                                 editGroups: { groupDevice = connection },
+                                wake: {
+                                    session.resetWakeStatus()
+                                    wakeDevice = connection
+                                },
                                 delete: {
                                     session.removeRecentConnection(connection)
                                 }
@@ -751,6 +764,7 @@ private struct RecentConnectionCard: View {
     let connect: () -> Void
     let rename: (String) -> Void
     let editGroups: () -> Void
+    let wake: () -> Void
     let delete: () -> Void
     @State private var renaming = false
     @State private var nameDraft = ""
@@ -872,6 +886,9 @@ private struct RecentConnectionCard: View {
             renaming = true
         } label: { Label(NSLocalizedString("修改名称", comment: ""), systemImage: "pencil") }
         Button(action: editGroups) { Label(NSLocalizedString("修改分组", comment: ""), systemImage: "folder") }
+        if !connection.remoteID.contains(":") {
+            Button(action: wake) { Label(NSLocalizedString("网络唤醒", comment: ""), systemImage: "power") }
+        }
         Button(role: .destructive, action: delete) {
             Label(NSLocalizedString("删除记录", comment: ""), systemImage: "trash")
         }
